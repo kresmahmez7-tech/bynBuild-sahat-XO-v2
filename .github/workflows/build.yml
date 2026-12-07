@@ -1,0 +1,68 @@
+name: Build Android APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android platform
+        run: flutter create --platforms=android --org com.example .
+      - name: Install native icon switching and launcher artwork
+        run: |
+          mkdir -p android/app/src/main/kotlin/com/example/xo_arena android/app/src/main/res/drawable
+          cp android_custom/kotlin/com/example/xo_arena/MainActivity.kt android/app/src/main/kotlin/com/example/xo_arena/MainActivity.kt
+          cp android_custom/res/drawable/*.xml android/app/src/main/res/drawable/
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          permission = '<uses-permission android:name="android.permission.INTERNET" />'
+          if permission not in s:
+              s = s.replace('<application', permission + '\n    <application', 1)
+          # Remove the generated launcher filter from MainActivity; aliases below own launcher entries.
+          import re
+          pattern = r'(<activity\b(?=[^>]*android:name="\.MainActivity")[\s\S]*?</activity>)'
+          m = re.search(pattern, s)
+          if not m:
+              raise SystemExit('Generated MainActivity declaration was not found')
+          activity = m.group(1)
+          activity = re.sub(r'\s*<intent-filter>\s*<action android:name="android.intent.action.MAIN"\s*/>\s*<category android:name="android.intent.category.LAUNCHER"\s*/>\s*</intent-filter>', '', activity)
+          s = s[:m.start()] + activity + s[m.end():]
+          aliases = '''
+                  <activity-alias android:name=".IconNeon" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:icon="@drawable/icon_neon" android:label="ساحة الأبطال">
+                      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                  </activity-alias>
+                  <activity-alias android:name=".IconHacker" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/icon_hacker" android:label="ساحة الأبطال">
+                      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                  </activity-alias>
+                  <activity-alias android:name=".IconWater" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/icon_water" android:label="ساحة الأبطال">
+                      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                  </activity-alias>
+                  <activity-alias android:name=".IconSpace" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:icon="@drawable/icon_space" android:label="ساحة الأبطال">
+                      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                  </activity-alias>
+          '''
+          s = s.replace('</application>', aliases + '\n    </application>')
+          p.write_text(s)
+          PY
+          rm -rf test
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sahat-alabtal-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error

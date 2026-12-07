@@ -1,0 +1,21 @@
+name: xo_arena
+description: ساحة الأبطال - لعبة إكس أو عربية
+publish_to: 'none'
+version: 2.0.0+2
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  audioplayers: ^6.1.0
+  shared_preferences: ^2.3.2
+dev_dependencies:
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sounds/tap.wav
+    - assets/sounds/place.wav
+    - assets/sounds/win.wav
+    - assets/sounds/draw.wav
+    - assets/sounds/undo.wav
